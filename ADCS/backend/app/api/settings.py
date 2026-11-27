@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -91,9 +91,9 @@ def update_settings(payload: dict, db: Session = Depends(get_db), current_user=D
         if field in priv:
             setattr(p, field, bool(priv[field]))
 
-    s.updated_at = datetime.utcnow()
-    n.updated_at = datetime.utcnow()
-    p.updated_at = datetime.utcnow()
+    s.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    n.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    p.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     db.commit()
     db.refresh(s); db.refresh(n); db.refresh(p)
     return _serialize(s, n, p)

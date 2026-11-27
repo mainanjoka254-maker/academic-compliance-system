@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.core.database import get_db
 from app.core.security import get_current_user
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/announcements", tags=["Announcements"])
 
 @router.get("")
 def list_announcements(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     q = db.query(Announcement).filter(Announcement.is_active.is_(True))
     if current_user.institution_id is not None and not current_user.is_superuser:
         q = q.filter((Announcement.institution_id == current_user.institution_id) | (Announcement.institution_id.is_(None)))

@@ -136,3 +136,44 @@ class AssessmentCreate(BaseModel):
         if self.score is not None and self.score > self.max_score:
             raise ValueError("score cannot exceed max_score")
         return self
+
+
+class ExamSessionCreate(BaseModel):
+    course_id: int
+    title: str = Field(min_length=1, max_length=255)
+    exam_type: Literal["midterm", "final", "quiz", "practical"] = "final"
+    scheduled_date: date
+    start_time: str  # HH:MM
+    end_time: str  # HH:MM
+    duration_minutes: int = Field(gt=0)
+    venue: Optional[str] = None
+    instructions: Optional[str] = None
+    is_published: bool = False
+
+
+class ExamSessionOut(ORMModel):
+    id: int
+    institution_id: int
+    course_id: int
+    title: str
+    exam_type: str
+    scheduled_date: date
+    start_time: str
+    end_time: str
+    duration_minutes: int
+    venue: Optional[str] = None
+    instructions: Optional[str] = None
+    is_published: bool
+    created_by: Optional[int] = None
+
+
+class ExamSessionUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    exam_type: Optional[Literal["midterm", "final", "quiz", "practical"]] = None
+    scheduled_date: Optional[date] = None
+    start_time: Optional[str] = None
+    end_time: Optional[str] = None
+    duration_minutes: Optional[int] = Field(default=None, gt=0)
+    venue: Optional[str] = None
+    instructions: Optional[str] = None
+    is_published: Optional[bool] = None

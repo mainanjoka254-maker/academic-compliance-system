@@ -8,6 +8,7 @@ from app.core.security import hash_password, verify_password, create_access_toke
 from app.core.config import settings
 from app.models.user import User
 from app.models.role import Role
+from app.models.institution import Institution
 from app.models.notification import EmailVerificationToken, PasswordResetToken
 from app.schemas.auth import (
     RegisterRequest,
@@ -21,6 +22,41 @@ from app.services.notification_service import create_notification
 from app.services.audit_service import log_action
 from app.services.account_service import record_login, create_user_session
 from app.core.rate_limit import limiter
+
+
+def _verification_email_body(otp: str, full_name: str, institution_name: str, expire_minutes: int) -> tuple[str, str]:
+    subject = "ADCS Email Verification Code"
+    plain = (
+        f"Hello {full_name},\n\n"
+        f"Your ADCS email verification code is: {otp}\n\n"
+        f"Institution: {institution_name}\n"
+        f"This code expires in {expire_minutes} minutes.\n\n"
+        f"Enter this code on the verification screen to activate your account.\n"
+        f"If you did not request this, you can safely ignore this email.\n\n"
+        f"— ADCS Team"
+    )
+    html = f"""\
+    <html>
+      <body style="font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; line-height: 1.6; color: #1f2937; background:#f3f4f6; padding:24px;">
+        <div style="max-width:600px; margin:0 auto; background:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #e5e7eb;">
+          <div style="background:#1f2937; color:#ffffff; padding:20px 24px; text-align:center;">
+            <h1 style="margin:0; font-size:20px; font-weight:700;">ADCS Email Verification</h1>
+          </div>
+          <div style="padding:24px;">
+            <p style="margin:0 0 12px;">Hello <strong>{full_name}</strong>,</p>
+            <p style="margin:0 0 12px;">Use the verification code below to confirm your email address for your ADCS account at <strong>{institution_name}</strong>:</p>
+            <div style="font-size:32px; font-weight:800; letter-spacing:8px; color:#2563eb; background:#eff6ff; border:1px dashed #bfdbfe; border-radius:8px; padding:16px; text-align:center; margin:16px 0; display:inline-block;">{otp}</div>
+            <p style="margin:0 0 8px; font-size:14px; color:#6b7280;">This code expires in <strong>{expire_minutes} minutes</strong>.</p>
+            <p style="margin:0 0 16px; font-size:14px; color:#6b7280;">Enter the code on the verification screen to activate your account. If you did not request this, you can safely ignore this email.</p>
+          </div>
+          <div style="background:#f9fafb; color:#6b7280; font-size:12px; padding:16px 24px; text-align:center; border-top:1px solid #e5e7eb;">
+            — ADCS Team &nbsp;|&nbsp; Academic Compliance System
+          </div>
+        </div>
+      </body>
+    </html>
+    """
+    return subject, plain, html
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -84,12 +120,21 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
         role = _get_or_create_role(db, "student")
         user.roles.append(role); db.commit()
         from app.models.student import Student
-        sp = Student(user_id=user.id, institution_id=payload.institution_id, student_number=f"STU{user.id:06d}", status="active")
+        # Student must supply their registration number; enforce uniqueness per institution.
+        reg_number = payload.registration_number
+        duplicate_reg = db.query(Student.id).filter(
+            Student.institution_id == payload.institution_id,
+            Student.student_number == reg_number,
+        ).first()
+        if duplicate_reg:
+            raise HTTPException(status_code=409, detail="Registration number is already registered at this institution")
+        sp = Student(user_id=user.id, institution_id=payload.institution_id, student_number=reg_number, status="active")
         db.add(sp); db.commit()
     otp = f"{secrets.randbelow(1_000_000):06d}"
     tok = EmailVerificationToken(user_id=user.id, token=otp, expires_at=datetime.now(timezone.utc) + timedelta(minutes=settings.EMAIL_OTP_EXPIRE_MINUTES))
     db.add(tok); db.commit()
-    if not send_email(normalized_email, "ADCS Email Verification", f"Your verification code is: {otp}"):
+    subject, plain_body, html_body = _verification_email_body(otp, payload.full_name, inst.name, settings.EMAIL_OTP_EXPIRE_MINUTES)
+    if not send_email(normalized_email, subject, plain_body, html=html_body):
         log_action(db, "verification_email_delivery_failed", user_id=user.id, institution_id=payload.institution_id, success=False)
         raise HTTPException(status_code=503, detail="Your account was created, but verification email delivery failed. Configure SMTP and request a new code.")
     create_notification(db, user.id, "Verify your account", "A verification code was sent to your email address.", type_="account_verification", institution_id=payload.institution_id)
@@ -149,7 +194,14 @@ def resend_otp(payload: ResendOTPRequest, request: Request, db: Session = Depend
     )
     db.add(token)
     db.commit()
-    if not send_email(normalized_email, "ADCS Email Verification", f"Your verification code is: {otp}"):
+    user_for_email = db.query(User).filter(User.id == user.id).first()
+    inst_name = ""
+    if user_for_email and user_for_email.institution_id:
+        inst = db.query(Institution).filter(Institution.id == user_for_email.institution_id).first()
+        if inst:
+            inst_name = inst.name
+    subject, plain_body, html_body = _verification_email_body(otp, user.full_name, inst_name, settings.EMAIL_OTP_EXPIRE_MINUTES)
+    if not send_email(normalized_email, subject, plain_body, html=html_body):
         log_action(
             db,
             "verification_email_delivery_failed",

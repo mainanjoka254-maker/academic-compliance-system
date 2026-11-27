@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
 
 import api from '@/services/api'
+import PageContainer from '@/components/PageContainer'
 
 export default function ResetPassword() {
   const [params] = useSearchParams()
@@ -44,25 +45,38 @@ export default function ResetPassword() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-      <form onSubmit={submit} className="w-full max-w-md rounded-xl bg-white p-8 shadow-lg">
-        <h1 className="mb-2 text-2xl font-bold">Reset password</h1>
-        <p className="mb-6 text-sm text-gray-600">Choose a new password with at least eight characters.</p>
-        {message && <div role="status" className="mb-4 rounded bg-green-50 p-3 text-sm text-green-700">{message}</div>}
-        {error && <div role="alert" className="mb-4 rounded bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-        <label className="mb-1 block text-sm font-medium" htmlFor="new-password">New password</label>
-        <div className="mb-3 flex rounded border focus-within:ring-2 focus-within:ring-primary-500">
-          <input id="new-password" className="min-w-0 flex-1 rounded-l px-3 py-2 outline-none" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
-          <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)} className="px-3 text-gray-600">
-            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-          </button>
+    <PageContainer className="px-4 py-8 sm:px-6">
+      <div className="relative mx-auto max-w-md z-10">
+        <div className="adcs-n-card p-8 md:p-12 max-w-sm mx-auto w-full slide-up adcs-stagger-1">
+          <div className="mb-1 inline-flex h-12 w-12 items-center justify-center rounded-[2rem] bg-primary-600 shadow-lg shadow-primary-500/30">
+            <svg className="w-24 h-24 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+          </div>
+          <h2 className="mt-3 text-3xl font-bold tracking-tight text-navy-900">Reset password</h2>
+          <p className="mt-1 text-slate-500">Choose a new password with at least eight characters.</p>
+          {message && <div role="status" className="mt-4 rounded-xl border border-emerald-200/50 bg-emerald-50 p-3 text-sm text-emerald-700 shadow-sm">{message}</div>}
+          {error && <div role="alert" className="mt-4 rounded-xl border border-red-200/50 bg-red-500/10 p-3 text-sm text-red-700 shadow-sm">{error}</div>}
+          <form onSubmit={submit} className="mt-6 space-y-4">
+            <label className="adcs-label" htmlFor="new-password">New password</label>
+            <div className="relative">
+              <input id="new-password" className="adcs-n-input pl-10 pr-10 py-3" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+              <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary-600 transition">
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            <label className="adcs-label mt-1" htmlFor="confirm-new-password">Confirm new password</label>
+            <div className="relative">
+              <input id="confirm-new-password" className="adcs-n-input pl-10 pr-4 py-3" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+            </div>
+            <button disabled={submitting || !token} className="adcs-n-btn w-full py-3">
+              {submitting ? (
+                <>
+                  <span className="adcs-spinner mr-2"></span> Resetting…
+                </>
+              ) : 'Reset password'}
+            </button>
+          </form>
         </div>
-        <label className="mb-1 block text-sm font-medium" htmlFor="confirm-new-password">Confirm new password</label>
-        <input id="confirm-new-password" className="mb-4 w-full rounded border px-3 py-2" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
-        <button disabled={submitting || !token} className="w-full rounded bg-primary-600 py-2.5 text-white disabled:opacity-60">
-          {submitting ? 'Resetting…' : 'Reset password'}
-        </button>
-      </form>
-    </main>
+      </div>
+    </PageContainer>
   )
 }

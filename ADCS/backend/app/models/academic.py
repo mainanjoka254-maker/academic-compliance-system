@@ -53,6 +53,7 @@ class Course(Base, TimestampMixin):
     enrollments = relationship("CourseEnrollment", back_populates="course", cascade="all, delete-orphan")
     attendance_records = relationship("AttendanceRecord", back_populates="course", cascade="all, delete-orphan")
     assessment_records = relationship("AssessmentRecord", back_populates="course", cascade="all, delete-orphan")
+    exam_sessions = relationship("ExamSession", back_populates="course", cascade="all, delete-orphan")
 
 
 class CourseEnrollment(Base, TimestampMixin):
@@ -103,3 +104,23 @@ class AssessmentRecord(Base, TimestampMixin):
 
     student = relationship("Student", back_populates="assessment_records")
     course = relationship("Course", back_populates="assessment_records")
+
+
+class ExamSession(Base, TimestampMixin):
+    __tablename__ = "exam_sessions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    institution_id = Column(Integer, ForeignKey("institutions.id", ondelete="CASCADE"), nullable=False, index=True)
+    course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = Column(String(255), nullable=False)
+    exam_type = Column(String(50), nullable=False)  # midterm/final/quiz/practical
+    scheduled_date = Column(Date, nullable=False, index=True)
+    start_time = Column(String(10), nullable=False)  # HH:MM
+    end_time = Column(String(10), nullable=False)  # HH:MM
+    duration_minutes = Column(Integer, nullable=False)
+    venue = Column(String(255), nullable=True)
+    instructions = Column(Text, nullable=True)
+    is_published = Column(Boolean, default=False, nullable=False, index=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+    course = relationship("Course", back_populates="exam_sessions")

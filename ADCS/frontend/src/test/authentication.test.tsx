@@ -72,8 +72,9 @@ describe('authentication pages', () => {
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'new@example.test' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'StrongPass123!' } })
     fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'DifferentPass123!' } })
+    fireEvent.change(screen.getByLabelText('Student registration number'), { target: { value: 'REG/2024/00123' } })
     fireEvent.change(screen.getByLabelText('Institution'), { target: { value: '8' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create student account' }))
+    fireEvent.submit(screen.getByRole('form', { name: 'Registration form' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Passwords do not match.')
     expect(api.post).not.toHaveBeenCalled()
@@ -92,8 +93,9 @@ describe('authentication pages', () => {
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'new@example.test' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'StrongPass123!' } })
     fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'StrongPass123!' } })
+    fireEvent.change(screen.getByLabelText('Student registration number'), { target: { value: 'REG/2024/00123' } })
     fireEvent.change(screen.getByLabelText('Institution'), { target: { value: '8' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create student account' }))
+    fireEvent.submit(screen.getByRole('form', { name: 'Registration form' }))
 
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/auth/register', {
       email: 'new@example.test',
@@ -102,6 +104,7 @@ describe('authentication pages', () => {
       full_name: 'Test Student',
       institution_id: 8,
       role_requested: 'student',
+      registration_number: 'REG/2024/00123',
     }))
   })
 

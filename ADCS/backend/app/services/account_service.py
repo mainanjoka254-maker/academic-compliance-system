@@ -1,4 +1,4 @@
-﻿from datetime import datetime, timedelta
+﻿from datetime import datetime, timedelta, timezone
 import hashlib
 from typing import Optional
 
@@ -21,8 +21,8 @@ def create_user_session(db: Session, user_id: int, token: str, request=None, exp
         device_info=(ua or "")[:255] if ua else None,
         ip_address=ip,
         user_agent=(ua or "")[:500] if ua else None,
-        last_active_at=datetime.utcnow(),
-        expires_at=datetime.utcnow() + timedelta(minutes=expires_minutes),
+        last_active_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        expires_at=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=expires_minutes),
         is_active=True,
     )
     db.add(sess)

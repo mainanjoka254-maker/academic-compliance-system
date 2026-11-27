@@ -3,7 +3,7 @@ import os
 import re
 import secrets
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -330,7 +330,7 @@ def request_email_change(payload: dict, request: Request, db: Session = Depends(
     setting.extra = extra
     db.query(EmailVerificationToken).filter(EmailVerificationToken.user_id == current_user.id, EmailVerificationToken.used.is_(False)).delete(synchronize_session=False)
     token = secrets.token_urlsafe(32)
-    expires_at = datetime.utcnow() + timedelta(minutes=30)
+    expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=30)
     db.add(EmailVerificationToken(user_id=current_user.id, token=token, expires_at=expires_at, used=False))
     db.flush()
     verify_link = f"{settings.FRONTEND_BASE_URL}/verify-email-change?token={token}"
@@ -358,7 +358,7 @@ def confirm_email_change(payload: dict, request: Request, db: Session = Depends(
     if not token:
         raise HTTPException(status_code=422, detail="Verification token is required")
     rec = db.query(EmailVerificationToken).filter(EmailVerificationToken.token == token, EmailVerificationToken.user_id == current_user.id, EmailVerificationToken.used.is_(False)).first()
-    if not rec or rec.expires_at < datetime.utcnow():
+    if not rec or rec.expires_at < datetime.now(timezone.utc).replace(tzinfo=None):
         raise HTTPException(status_code=400, detail="Invalid or expired verification token")
     from app.models.user_setting import UserSetting
     setting = db.query(UserSetting).filter(UserSetting.user_id == current_user.id).first()
@@ -402,7 +402,7 @@ def my_sessions(db: Session = Depends(get_db), current_user: User = Depends(get_
 
 @router.post("/me/security/sessions/revoke-others")
 def revoke_other_sessions(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     updated = db.query(UserSession).filter(UserSession.user_id == current_user.id, UserSession.is_active.is_(True)).update({"is_active": False, "revoked_at": now}, synchronize_session=False)
     log_action(db, "security.sessions_revoked", user_id=current_user.id, institution_id=current_user.institution_id, details=f"revoked={updated}")
     log_activity(db, current_user.id, current_user.institution_id, "security.sessions_revoked", "Revoked other sessions")
@@ -416,7 +416,7 @@ def revoke_session(session_id: int, db: Session = Depends(get_db), current_user:
     if not s:
         raise HTTPException(status_code=404, detail="Session not found")
     s.is_active = False
-    s.revoked_at = datetime.utcnow()
+    s.revoked_at = datetime.now(timezone.utc).replace(tzinfo=None)
     db.commit()
     return {"message": "Session revoked"}
 

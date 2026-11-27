@@ -5,6 +5,7 @@ from app.core.security import get_current_user
 from app.core.deps import require_roles, ensure_institution_access, is_super_admin
 from app.models.academic import AttendanceRecord, AssessmentRecord, Course, CourseEnrollment
 from app.models.student import Lecturer, Student
+from app.models.user import User
 from app.schemas.academic import AttendanceCreate, AssessmentCreate
 
 router = APIRouter(prefix="/academic", tags=["Attendance & Assessments"])
@@ -151,3 +152,136 @@ def get_assessments(student_id: int, db: Session = Depends(get_db), current_user
     recs = query.all()
     return [{"id": r.id, "course_id": r.course_id, "title": r.title, "assessment_type": r.assessment_type,
              "max_score": r.max_score, "score": r.score, "submitted": r.submitted, "due_date": str(r.due_date) if r.due_date else None} for r in recs]
+
+
+@router.get("/gpa/{student_id}")
+def calculate_gpa(student_id: int, db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    student = db.query(Student).filter(Student.id == student_id).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+    _ensure_student_record_access(db, student, current_user)
+    assessments = (
+        db.query(AssessmentRecord, Course)
+        .join(Course, AssessmentRecord.course_id == Course.id)
+        .filter(
+            AssessmentRecord.student_id == student_id,
+            AssessmentRecord.institution_id == student.institution_id,
+            AssessmentRecord.score.is_not(None),
+            AssessmentRecord.submitted.is_(True),
+        )
+        .all()
+    )
+    total_points = 0.0
+    total_credits = 0
+    for assessment, course in assessments:
+        if assessment.max_score and assessment.max_score > 0:
+            grade_points = (assessment.score / assessment.max_score) * 4.0
+        else:
+            grade_points = 0.0
+        credits = course.credits or 3
+        total_points += grade_points * credits
+        total_credits += credits
+    gpa = round(total_points / total_credits, 2) if total_credits > 0 else None
+    if gpa is not None:
+        student.gpa = gpa
+        db.commit()
+    return {"student_id": student_id, "gpa": gpa, "total_credits": total_credits}
+
+
+@router.post("/gpa/{student_id}/recalculate")
+def recalculate_gpa(student_id: int, db: Session = Depends(get_db), current_user=Depends(require_roles("lecturer", "university_admin", "registrar", "super_admin"))):
+    student = db.query(Student).filter(Student.id == student_id).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+    _ensure_student_record_access(db, student, current_user)
+    assessments = (
+        db.query(AssessmentRecord, Course)
+        .join(Course, AssessmentRecord.course_id == Course.id)
+        .filter(
+            AssessmentRecord.student_id == student_id,
+            AssessmentRecord.institution_id == student.institution_id,
+            AssessmentRecord.score.is_not(None),
+            AssessmentRecord.submitted.is_(True),
+        )
+        .all()
+    )
+    total_points = 0.0
+    total_credits = 0
+    for assessment, course in assessments:
+        if assessment.max_score and assessment.max_score > 0:
+            grade_points = (assessment.score / assessment.max_score) * 4.0
+        else:
+            grade_points = 0.0
+        credits = course.credits or 3
+        total_points += grade_points * credits
+        total_credits += credits
+    gpa = round(total_points / total_credits, 2) if total_credits > 0 else None
+    student.gpa = gpa
+    db.commit()
+    return {"student_id": student_id, "gpa": gpa, "total_credits": total_credits, "recalculated": True}
+
+
+@router.get("/transcript/{student_id}")
+def get_transcript(student_id: int, db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    student = db.query(Student).filter(Student.id == student_id).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+    _ensure_student_record_access(db, student, current_user)
+    user = db.query(User).filter(User.id == student.user_id).first()
+    enrollments = (
+        db.query(CourseEnrollment, Course)
+        .join(Course, CourseEnrollment.course_id == Course.id)
+        .filter(
+            CourseEnrollment.student_id == student_id,
+            CourseEnrollment.institution_id == student.institution_id,
+            CourseEnrollment.status == "enrolled",
+        )
+        .all()
+    )
+    courses = []
+    for enrollment, course in enrollments:
+        assessments = (
+            db.query(AssessmentRecord)
+            .filter(
+                AssessmentRecord.student_id == student_id,
+                AssessmentRecord.course_id == course.id,
+                AssessmentRecord.score.is_not(None),
+            )
+            .all()
+        )
+        total_score = 0.0
+        total_max = 0.0
+        for a in assessments:
+            total_score += a.score
+            total_max += a.max_score
+        percentage = round((total_score / total_max) * 100, 2) if total_max > 0 else None
+        courses.append({
+            "course_id": course.id,
+            "code": course.code,
+            "name": course.name,
+            "credits": course.credits,
+            "assessments_count": len(assessments),
+            "percentage": percentage,
+        })
+    attendance_records = db.query(AttendanceRecord).filter(
+        AttendanceRecord.student_id == student_id,
+        AttendanceRecord.institution_id == student.institution_id,
+    ).all()
+    present = sum(1 for r in attendance_records if r.status in ("present", "late", "excused"))
+    attendance_pct = round((present / len(attendance_records)) * 100, 2) if attendance_records else 0.0
+    return {
+        "student": {
+            "id": student.id,
+            "student_number": student.student_number,
+            "full_name": user.full_name if user else None,
+            "email": user.email if user else None,
+            "program": student.program,
+            "year_of_study": student.year_of_study,
+            "status": student.status,
+            "institution_id": student.institution_id,
+        },
+        "gpa": student.gpa,
+        "attendance_percentage": student.attendance_percentage,
+        "attendance_records_count": len(attendance_records),
+        "courses": courses,
+    }

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -91,7 +91,7 @@ def add_message(ticket_id: int, payload: dict, db: Session = Depends(get_db), cu
         raise HTTPException(status_code=422, detail="Message body is required")
     is_internal = bool(payload.get("is_internal") and _can_manage(current_user))
     msg = SupportTicketMessage(ticket_id=t.id, author_id=current_user.id, body=body, is_internal=is_internal)
-    t.updated_at = datetime.utcnow()
+    t.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     db.add(msg)
     db.commit()
     db.refresh(msg)
@@ -108,7 +108,7 @@ def update_ticket(ticket_id: int, payload: dict, db: Session = Depends(get_db), 
     if "status" in payload:
         t.status = str(payload["status"])[:30]
         if t.status in {"resolved", "closed"}:
-            t.closed_at = datetime.utcnow()
+            t.closed_at = datetime.now(timezone.utc).replace(tzinfo=None)
         else:
             t.closed_at = None
     if "priority" in payload:
@@ -117,7 +117,7 @@ def update_ticket(ticket_id: int, payload: dict, db: Session = Depends(get_db), 
         t.resolution_note = (payload.get("resolution_note") or "")[:4000] or None
     if "assigned_to_id" in payload:
         t.assigned_to_id = payload.get("assigned_to_id")
-    t.updated_at = datetime.utcnow()
+    t.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     db.commit()
     log_action(db, "support_ticket.updated", user_id=current_user.id, institution_id=t.institution_id, resource_type="support_ticket", resource_id=t.id, details=t.status)
     return _serialize(t)

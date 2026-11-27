@@ -1,8 +1,9 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from app.api.notifications import _publish_to_user
 from app.models.notification import Notification, NotificationDelivery
 from app.models.user import User
 from app.models.user_setting import UserNotificationPreference
@@ -80,7 +81,7 @@ def create_notification(
         related_type=related_type,
         related_id=related_id,
         is_read=not in_app_enabled,
-        read_at=datetime.utcnow() if not in_app_enabled else None,
+        read_at=datetime.now(timezone.utc).replace(tzinfo=None) if not in_app_enabled else None,
         delivery_status="in_app" if in_app_enabled else "suppressed",
     )
     db.add(notif)
@@ -103,7 +104,7 @@ def create_notification(
             notif.delivery_status = "suppressed" if not in_app_enabled else "in_app"
         elif should_email:
             delivery.attempt_count = 1
-            delivery.last_attempt_at = datetime.utcnow()
+            delivery.last_attempt_at = datetime.now(timezone.utc).replace(tzinfo=None)
             ok = False
             try:
                 ok = send_email(recipient, title, message)
@@ -111,7 +112,7 @@ def create_notification(
                 delivery.last_error = str(exc)[:500]
             if ok:
                 delivery.status = "sent"
-                delivery.delivered_at = datetime.utcnow()
+                delivery.delivered_at = datetime.now(timezone.utc).replace(tzinfo=None)
                 notif.delivery_status = "delivered" if in_app_enabled else "email_only"
             else:
                 delivery.status = "failed"
@@ -121,4 +122,24 @@ def create_notification(
 
     db.commit()
     db.refresh(notif)
+
+    # Publish to SSE subscribers (real-time push)
+    try:
+        _publish_to_user(
+            user_id,
+            {
+                "id": notif.id,
+                "type": notif.type,
+                "category": notif.category,
+                "priority": notif.priority,
+                "title": notif.title,
+                "message": notif.message,
+                "link": notif.link,
+                "is_read": notif.is_read,
+                "created_at": str(notif.created_at),
+            },
+        )
+    except Exception:
+        pass
+
     return notif

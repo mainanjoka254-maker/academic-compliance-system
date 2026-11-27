@@ -79,6 +79,7 @@ def test_only_super_admin_can_create_first_institution_and_manage_it(client, db)
                 "full_name": "Inactive Student",
                 "institution_id": institution_id,
                 "role_requested": "student",
+                "registration_number": "REG/2024/00003",
             },
         ).status_code == 400
     finally:
@@ -107,6 +108,7 @@ def test_registration_persists_student_and_approved_lecturer_to_selected_institu
             "full_name": "Institution Student",
             "institution_id": institution.id,
             "role_requested": "student",
+            "registration_number": "REG/2024/00004",
         },
     )
     assert student_response.status_code == 201, student_response.text

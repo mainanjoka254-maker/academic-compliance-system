@@ -16,6 +16,7 @@ import InstitutionsPage from '@/pages/Institutions'
 import Settings from '@/pages/Settings'
 import StudentProfile from '@/pages/StudentProfile'
 import VerifyEmailChange from '@/pages/VerifyEmailChange'
+import AIChat from '@/pages/AIChat'
 
 import DashboardLayout from '@/layouts/DashboardLayout'
 import StudentDashboard from '@/dashboards/StudentDashboard'
@@ -54,6 +55,7 @@ export default function App() {
         <Route path="/features" element={<Features />} />
         <Route path="/institutions" element={<InstitutionsPage />} />
         <Route path="/settings" element={<Protected><Settings /></Protected>} />
+        <Route path="/ai" element={<Protected><AIChat /></Protected>} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/account-status" element={<AccountStatus />} />

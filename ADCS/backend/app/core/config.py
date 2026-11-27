@@ -55,11 +55,16 @@ class Settings(BaseSettings):
         )
 
     # CORS
-    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://172.31.27.155:5173,http://172.31.27.155:4173"
 
     @property
     def cors_origins_list(self) -> List[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def cors_origin_regex(self) -> str:
+        # Allow any LAN IPv4 on the dev (5173) and preview (4173) ports, plus localhost.
+        return r"http://(localhost|127\.0\.0\.1|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}):(5173|4173)"
 
     # Email / SMTP
     SMTP_HOST: str = "smtp.gmail.com"

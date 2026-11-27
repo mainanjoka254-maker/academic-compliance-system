@@ -40,6 +40,7 @@ def test_email_authentication_lifecycle_and_role_permissions(client, db, monkeyp
             "full_name": "Test Student",
             "institution_id": institution.id,
             "role_requested": "student",
+            "registration_number": "REG/2024/00001",
         },
     )
     assert registration.status_code == 201
@@ -77,6 +78,7 @@ def test_email_authentication_lifecycle_and_role_permissions(client, db, monkeyp
             "full_name": "Duplicate Student",
             "institution_id": institution.id,
             "role_requested": "student",
+            "registration_number": "REG/2024/00001",
         },
     ).status_code == 400
     register = client.post(
@@ -134,6 +136,7 @@ def test_registration_reports_email_failure_and_supports_resending(client, db, m
             "full_name": "Email Failure User",
             "institution_id": institution.id,
             "role_requested": "student",
+            "registration_number": "REG/2024/00002",
         },
     )
     assert registration.status_code == 503

@@ -1,14 +1,37 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
+import asyncio
+import json
+import threading
+from collections import defaultdict
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db
+from app.core.database import get_db, SessionLocal
 from app.core.security import get_current_user
-from app.models.notification import Notification
+from app.models.notification import Notification, NotificationDelivery
+from app.services.email_service import send_email
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
+
+
+# ── SSE connection manager ──────────────────────────────────────────────
+# Maps user_id -> set of asyncio.Queue objects (one per SSE connection)
+_sse_connections: dict[int, set] = defaultdict(set)
+_sse_lock = threading.Lock()
+
+
+def _publish_to_user(user_id: int, event: dict):
+    """Push an SSE event to all active connections for a user."""
+    with _sse_lock:
+        queues = list(_sse_connections.get(user_id, set()))
+    for q in queues:
+        try:
+            q.put_nowait(event)
+        except Exception:
+            pass
 
 
 def _serialize(n: Notification):
@@ -79,14 +102,14 @@ def read_notification(nid: int, db: Session = Depends(get_db), current_user=Depe
         raise HTTPException(status_code=404, detail="Not found")
     if not n.is_read:
         n.is_read = True
-        n.read_at = datetime.utcnow()
+        n.read_at = datetime.now(timezone.utc).replace(tzinfo=None)
         db.commit()
     return _serialize(n)
 
 
 @router.post("/read-all")
 def read_all(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     db.query(Notification).filter(
         Notification.user_id == current_user.id,
         Notification.is_read.is_(False),
@@ -102,7 +125,7 @@ def archive_notification(nid: int, db: Session = Depends(get_db), current_user=D
     if not n:
         raise HTTPException(status_code=404, detail="Not found")
     n.is_archived = True
-    n.archived_at = datetime.utcnow()
+    n.archived_at = datetime.now(timezone.utc).replace(tzinfo=None)
     db.commit()
     return _serialize(n)
 
@@ -116,3 +139,49 @@ def unarchive_notification(nid: int, db: Session = Depends(get_db), current_user
     n.archived_at = None
     db.commit()
     return _serialize(n)
+
+
+# ── SSE real-time notification stream ───────────────────────────────────
+@router.get("/stream")
+def notification_stream(current_user=Depends(get_current_user)):
+    """Server-Sent Events stream for real-time notifications."""
+    import queue as _queue
+
+    user_id = current_user.id
+    q: _queue.Queue = _queue.Queue()
+
+    with _sse_lock:
+        _sse_connections[user_id].add(q)
+
+    def event_generator():
+        try:
+            # Send an initial connected event
+            yield f"event: connected\ndata: {json.dumps({'user_id': user_id})}\n\n"
+            while True:
+                try:
+                    event = q.get(timeout=30)
+                    yield f"event: notification\ndata: {json.dumps(event)}\n\n"
+                except _queue.Empty:
+                    # Keep-alive comment
+                    yield ":ping\n\n"
+        finally:
+            with _sse_lock:
+                conns = _sse_connections.get(user_id, set())
+                conns.discard(q)
+                if not conns:
+                    _sse_connections.pop(user_id, None)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+# Expose publish for use by notification_service
+__all__ = ["_publish_to_user"]
+

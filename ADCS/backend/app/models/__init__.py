@@ -5,7 +5,7 @@ from app.models.academic_structure import Faculty, AcademicProgram, lecturer_pro
 from app.models.role import Role, user_roles
 from app.models.user import User
 from app.models.student import Student, Lecturer
-from app.models.academic import AcademicTerm, Course, CourseEnrollment, AttendanceRecord, AssessmentRecord
+from app.models.academic import AcademicTerm, Course, CourseEnrollment, AttendanceRecord, AssessmentRecord, ExamSession
 from app.models.compliance import AcademicPolicy, ComplianceRule, ComplianceIncident
 from app.models.compliance_case import ComplianceCase, Investigation, Appeal, CaseAudit
 from app.models.risk import RiskAssessment, RiskAlert
@@ -24,7 +24,7 @@ __all__ = [
     "TimestampMixin", "Institution", "Department", "Faculty", "AcademicProgram",
     "lecturer_program_assignments", "Role", "user_roles", "User",
     "Student", "Lecturer", "AcademicTerm", "Course", "CourseEnrollment",
-    "AttendanceRecord", "AssessmentRecord", "AcademicPolicy", "ComplianceRule",
+    "AttendanceRecord", "AssessmentRecord", "ExamSession", "AcademicPolicy", "ComplianceRule",
     "ComplianceIncident", "ComplianceCase", "Investigation", "Appeal", "CaseAudit",
     "RiskAssessment", "RiskAlert", "Notification", "NotificationDelivery", "AuditLog",
     "EmailVerificationToken", "PasswordResetToken", "GoogleOAuthState",

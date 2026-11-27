@@ -2,19 +2,21 @@ interface GoogleSignInButtonProps {
   label: string
   disabled?: boolean
   onClick: () => void
+  className?: string
 }
 
 export default function GoogleSignInButton({
   label,
   disabled = false,
   onClick,
+  className,
 }: GoogleSignInButtonProps) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-center justify-center gap-3 rounded border border-gray-300 bg-white px-4 py-2.5 font-medium text-gray-700 shadow-sm hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+      className={`flex w-full items-center justify-center gap-3 rounded border border-gray-300 bg-white px-4 py-2.5 font-medium text-gray-700 shadow-sm hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 ${className || ''}`}
     >
       <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5">
         <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44c-.28 1.4-1.12 2.58-2.38 3.38v2.77h3.86c2.26-2.08 3.57-5.14 3.57-8.18Z" />

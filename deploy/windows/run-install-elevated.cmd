@@ -1,12 +1,22 @@
 @echo off
-REM Run this as Administrator (right-click -> "Run as administrator")
-REM Installs ADCS auto-start tasks (MySQL, Backend :8000, Frontend :4173)
+setlocal
+REM Self-elevate: if not running as Administrator, restart this script elevated
+net session >nul 2>&1
+if %errorLevel% == 0 (
+  goto :installed
+) else (
+  echo Requesting Administrator elevation...
+  powershell -NoProfile -Command "Start-Process '%~f0' -Verb runAs"
+  exit /b
+)
+
+:installed
 cd /d "C:\Users\user\Documents\GitHub\academic compliance system"
-echo === ADCS autostart install (requires Administrator) ===
+echo === ADCS autostart install (Administrator) ===
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\deploy\windows\install-adcs-autostart.ps1"
 if errorlevel 1 (
   echo.
-  echo Install failed. Make sure you ran this file as Administrator.
+  echo Install failed. Review the error above.
   pause
   exit /b 1
 )
