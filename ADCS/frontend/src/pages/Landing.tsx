@@ -294,7 +294,7 @@ export default function Landing() {
             <div className="relative">
               <div className="rounded-3xl overflow-hidden shadow-xl shadow-slate-200/50">
                 <img
-                  src="https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=700&h=500&fit=crop&q=80"
+                  src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=700&h=500&fit=crop&q=80"
                   alt="University students in a lecture hall"
                   className="w-full h-[420px] object-cover"
                 />
