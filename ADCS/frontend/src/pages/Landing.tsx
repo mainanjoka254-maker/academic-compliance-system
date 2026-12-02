@@ -213,7 +213,7 @@ export default function Landing() {
             {/* University photo */}
             <div className="relative rounded-3xl overflow-hidden shadow-2xl shadow-blue-900/10">
               <img
-                src="/campus.svg"
+                src="/campus.jpg"
                 alt="Modern university campus"
                 className="w-full h-[480px] object-cover"
               />
@@ -294,7 +294,7 @@ export default function Landing() {
             <div className="relative">
               <div className="rounded-3xl overflow-hidden shadow-xl shadow-slate-200/50">
                 <img
-                  src="/lecture-hall.svg"
+                  src="/lecture-hall.jpg"
                   alt="University students in a lecture hall"
                   className="w-full h-[420px] object-cover"
                 />
@@ -402,7 +402,7 @@ export default function Landing() {
             <div className="order-2 lg:order-1">
               <div className="rounded-3xl overflow-hidden shadow-xl shadow-slate-200/50">
                 <img
-                  src="/computer-lab.svg"
+                  src="/computer-lab.jpg"
                   alt="Modern computer laboratory"
                   className="w-full h-[420px] object-cover"
                 />
