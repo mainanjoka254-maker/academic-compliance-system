@@ -213,7 +213,7 @@ export default function Landing() {
             {/* University photo */}
             <div className="relative rounded-3xl overflow-hidden shadow-2xl shadow-blue-900/10">
               <img
-                src="https://images.unsplash.com/photo-1562774053-701939374585?w=800&h=600&fit=crop&q=80"
+                src="/campus.svg"
                 alt="Modern university campus"
                 className="w-full h-[480px] object-cover"
               />
@@ -294,7 +294,7 @@ export default function Landing() {
             <div className="relative">
               <div className="rounded-3xl overflow-hidden shadow-xl shadow-slate-200/50">
                 <img
-                  src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=700&h=500&fit=crop&q=80"
+                  src="/lecture-hall.svg"
                   alt="University students in a lecture hall"
                   className="w-full h-[420px] object-cover"
                 />
@@ -402,7 +402,7 @@ export default function Landing() {
             <div className="order-2 lg:order-1">
               <div className="rounded-3xl overflow-hidden shadow-xl shadow-slate-200/50">
                 <img
-                  src="https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=700&h=500&fit=crop&q=80"
+                  src="/computer-lab.svg"
                   alt="Modern computer laboratory"
                   className="w-full h-[420px] object-cover"
                 />
