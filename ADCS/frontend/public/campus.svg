@@ -1,26 +1,58 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#dbeafe"/>
-      <stop offset="50%" stop-color="#f0f9ff"/>
-      <stop offset="100%" stop-color="#e0f2fe"/>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#bae6fd"/>
+      <stop offset="60%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#f0f9ff"/>
     </linearGradient>
-    <linearGradient id="building" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#e2e8f0"/>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#86efac"/>
+      <stop offset="100%" stop-color="#4ade80"/>
+    </linearGradient>
+    <linearGradient id="building1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f1f5f9"/>
       <stop offset="100%" stop-color="#cbd5e1"/>
     </linearGradient>
+    <linearGradient id="building2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <linearGradient id="roof" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#3b82f6"/>
+    </linearGradient>
   </defs>
-  <rect width="800" height="600" fill="url(#bg)"/>
-  <rect x="100" y="200" width="600" height="300" rx="8" fill="url(#building)" opacity="0.6"/>
-  <rect x="140" y="240" width="80" height="60" rx="4" fill="#93c5fd" opacity="0.4"/>
-  <rect x="260" y="240" width="80" height="60" rx="4" fill="#93c5fd" opacity="0.4"/>
-  <rect x="380" y="240" width="80" height="60" rx="4" fill="#93c5fd" opacity="0.4"/>
-  <rect x="500" y="240" width="80" height="60" rx="4" fill="#93c5fd" opacity="0.4"/>
-  <rect x="620" y="240" width="80" height="60" rx="4" fill="#93c5fd" opacity="0.4"/>
-  <circle cx="200" cy="450" r="12" fill="#3b82f6" opacity="0.3"/>
-  <circle cx="300" cy="450" r="12" fill="#3b82f6" opacity="0.3"/>
-  <circle cx="400" cy="450" r="12" fill="#3b82f6" opacity="0.3"/>
-  <circle cx="500" cy="450" r="12" fill="#3b82f6" opacity="0.3"/>
-  <circle cx="600" cy="450" r="12" fill="#3b82f6" opacity="0.3"/>
-  <text x="400" y="340" font-family="sans-serif" font-size="28" fill="#64748b" text-anchor="middle" opacity="0.5">University Campus</text>
+  <rect width="800" height="600" fill="url(#sky)"/>
+  <rect y="400" width="800" height="200" fill="url(#ground)"/>
+  <circle cx="650" cy="100" r="40" fill="#fde047" opacity="0.6"/>
+  <circle cx="100" cy="80" r="30" fill="#fff" opacity="0.7"/>
+  <circle cx="150" cy="90" r="25" fill="#fff" opacity="0.7"/>
+  <circle cx="200" cy="85" r="28" fill="#fff" opacity="0.7"/>
+  <rect x="80" y="250" width="200" height="180" rx="4" fill="url(#building1)"/>
+  <rect x="70" y="240" width="220" height="20" rx="3" fill="url(#roof)"/>
+  <rect x="320" y="200" width="280" height="230" rx="4" fill="url(#building2)"/>
+  <rect x="310" y="185" width="300" height="25" rx="3" fill="url(#roof)"/>
+  <rect x="620" y="280" width="140" height="150" rx="4" fill="url(#building1)"/>
+  <rect x="610" y="270" width="160" height="18" rx="3" fill="url(#roof)"/>
+  <rect x="110" y="280" width="40" height="50" rx="2" fill="#93c5fd" opacity="0.6"/>
+  <rect x="170" y="280" width="40" height="50" rx="2" fill="#93c5fd" opacity="0.6"/>
+  <rect x="110" y="350" width="40" height="50" rx="2" fill="#93c5fd" opacity="0.6"/>
+  <rect x="170" y="350" width="40" height="50" rx="2" fill="#93c5fd" opacity="0.6"/>
+  <rect x="360" y="240" width="50" height="60" rx="2" fill="#bfdbfe" opacity="0.7"/>
+  <rect x="430" y="240" width="50" height="60" rx="2" fill="#bfdbfe" opacity="0.7"/>
+  <rect x="500" y="240" width="50" height="60" rx="2" fill="#bfdbfe" opacity="0.7"/>
+  <rect x="360" y="320" width="50" height="60" rx="2" fill="#bfdbfe" opacity="0.7"/>
+  <rect x="430" y="320" width="50" height="60" rx="2" fill="#bfdbfe" opacity="0.7"/>
+  <rect x="500" y="320" width="50" height="60" rx="2" fill="#bfdbfe" opacity="0.7"/>
+  <rect x="650" y="310" width="35" height="45" rx="2" fill="#93c5fd" opacity="0.6"/>
+  <rect x="700" y="310" width="35" height="45" rx="2" fill="#93c5fd" opacity="0.6"/>
+  <circle cx="250" cy="470" r="8" fill="#1e40af"/>
+  <rect x="246" y="470" width="8" height="30" rx="2" fill="#1e40af"/>
+  <circle cx="450" cy="470" r="8" fill="#1e40af"/>
+  <rect x="446" y="470" width="8" height="30" rx="2" fill="#1e40af"/>
+  <circle cx="550" cy="470" r="8" fill="#1e40af"/>
+  <rect x="546" y="470" width="8" height="30" rx="2" fill="#1e40af"/>
+  <circle cx="680" cy="470" r="8" fill="#1e40af"/>
+  <rect x="676" y="470" width="8" height="30" rx="2" fill="#1e40af"/>
+  <text x="400" y="560" font-family="sans-serif" font-size="24" fill="#1e40af" text-anchor="middle" font-weight="bold" opacity="0.7">University Campus</text>
 </svg>
