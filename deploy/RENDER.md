@@ -3,7 +3,10 @@
 > **Limits I cannot bypass:** I cannot create Render services, provision an external database, or set your secrets from this environment. The repo is now Render-ready (pushed config + `render.yaml` blueprint). Complete the steps below in Render/dashboard.
 
 ## 0) Prerequisite: external MySQL 8
-Render has **no managed MySQL**. ADCS requires MySQL (`mysql+pymysql`). Provision **MySQL 8** (e.g., DigitalOcean Managed MySQL, Aiven) in a private network/trusted-source setup. Create database/user and note `DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME`.
+Render has **no managed MySQL**. ADCS requires MySQL (`mysql+pymysql`). Provision **MySQL 8** — options:
+- **TiDB Cloud Serverless** (free tier, no card, port 4000, username format `<cluster_id>.<user>`; create a database e.g. `adcs` or use the default `test`), or
+- Aiven Developer plan (~$5/mo; download its CA certificate for `DB_SSL_CA`), or DigitalOcean Managed MySQL.
+Create database/user and note `DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME`.
 
 ## 1) Create services from the blueprint
 1. In Render: **New → Blueprint** and connect repo `mainanjoka254-maker/academic-compliance-system` (branch `main`).

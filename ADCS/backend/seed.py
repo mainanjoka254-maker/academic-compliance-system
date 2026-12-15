@@ -24,11 +24,16 @@ bootstrap_lock_name = "adcs_initial_admin_bootstrap"
 lock_connection = engine.connect()
 lock_acquired = False
 try:
-    lock_acquired = lock_connection.execute(
-        text("SELECT GET_LOCK(:lock_name, 10)"),
-        {"lock_name": bootstrap_lock_name},
-    ).scalar_one() == 1
-    if not lock_acquired:
+    try:
+        lock_result = lock_connection.execute(
+            text("SELECT GET_LOCK(:lock_name, 10)"),
+            {"lock_name": bootstrap_lock_name},
+        ).scalar_one()
+    except Exception:
+        lock_result = None
+        print("Bootstrap lock unavailable on this database; continuing without lock.")
+    lock_acquired = lock_result == 1
+    if lock_result == 0:
         raise SystemExit("Another ADCS seed/bootstrap process is running; retry after it finishes.")
 
     db = SessionLocal()
