@@ -25,7 +25,6 @@ import LecturerDashboard from '@/dashboards/LecturerDashboard'
 import AdminDashboard from '@/dashboards/AdminDashboard'
 import RegistrarDashboard from '@/dashboards/RegistrarDashboard'
 import ComplianceDashboard from '@/dashboards/ComplianceDashboard'
-import SuperAdminDashboard from '@/dashboards/SuperAdminDashboard'
 
 const Protected: React.FC<{ children: React.ReactNode; roles?: string[] }> = ({ children, roles }) => {
   const { user, loading } = useAuth()
@@ -38,13 +37,12 @@ const Protected: React.FC<{ children: React.ReactNode; roles?: string[] }> = ({ 
 const HomeRedirect: React.FC = () => {
   const { user } = useAuth()
   if (!user) return <Landing />
-  const r = user.roles[0]
-  if (r === 'super_admin') return <Navigate to="/dashboard/superadmin" />
-  if (r === 'university_admin') return <Navigate to="/dashboard/admin" />
-  if (r === 'registrar') return <Navigate to="/dashboard/registrar" />
-  if (r === 'lecturer') return <Navigate to="/dashboard/lecturer" />
-  if (r === 'compliance_officer') return <Navigate to="/dashboard/compliance" />
-  return <Navigate to="/dashboard/student" />
+  if (user.roles.includes('university_admin')) return <Navigate to="/dashboard/admin" />
+  if (user.roles.includes('registrar')) return <Navigate to="/dashboard/registrar" />
+  if (user.roles.includes('lecturer')) return <Navigate to="/dashboard/lecturer" />
+  if (user.roles.includes('compliance_officer')) return <Navigate to="/dashboard/compliance" />
+  if (user.roles.includes('student')) return <Navigate to="/dashboard/student" />
+  return <Navigate to="/settings" />
 }
 
 export default function App() {
@@ -75,7 +73,6 @@ export default function App() {
             <Route path="admin" element={<Protected roles={['university_admin']}><AdminDashboard /></Protected>} />
             <Route path="registrar" element={<Protected roles={['registrar']}><RegistrarDashboard /></Protected>} />
             <Route path="compliance" element={<Protected roles={['compliance_officer']}><ComplianceDashboard /></Protected>} />
-            <Route path="superadmin" element={<Protected roles={['super_admin']}><SuperAdminDashboard /></Protected>} />
             <Route path="settings" element={<Settings />} />
           </Route>
         </Routes>

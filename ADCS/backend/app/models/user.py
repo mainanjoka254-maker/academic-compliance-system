@@ -20,6 +20,7 @@ class User(Base, TimestampMixin):
     requested_role = Column(String(30), nullable=True)
     requested_staff_number = Column(String(50), nullable=True)
     approval_status = Column(String(30), nullable=False, default="approved", server_default="approved")
+    approval_notification_pending = Column(Boolean, default=False, nullable=False)
     full_name = Column(String(255), nullable=False)
     phone = Column(String(50), nullable=True)
     avatar_url = Column(String(500), nullable=True)

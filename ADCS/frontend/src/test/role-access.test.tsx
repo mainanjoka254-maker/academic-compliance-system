@@ -18,7 +18,6 @@ vi.mock('@/dashboards/AdminDashboard', () => ({ default: () => <div>Admin dashbo
 vi.mock('@/dashboards/LecturerDashboard', () => ({ default: () => <div>Lecturer dashboard fixture</div> }))
 vi.mock('@/dashboards/RegistrarDashboard', () => ({ default: () => <div>Registrar dashboard fixture</div> }))
 vi.mock('@/dashboards/ComplianceDashboard', () => ({ default: () => <div>Compliance dashboard fixture</div> }))
-vi.mock('@/dashboards/SuperAdminDashboard', () => ({ default: () => <div>Super admin dashboard fixture</div> }))
 
 describe('role-based dashboard routes', () => {
   beforeEach(() => {
@@ -39,5 +38,12 @@ describe('role-based dashboard routes', () => {
     render(<MemoryRouter initialEntries={['/dashboard/admin']}><App /></MemoryRouter>)
 
     expect(await screen.findByText('Admin dashboard fixture')).toBeInTheDocument()
+  })
+
+  it('ignores the super_admin role in the app and redirects a dual-role user to the lecturer dashboard', async () => {
+    auth.user = { roles: ['lecturer', 'super_admin'], full_name: 'Dual role fixture' }
+    render(<MemoryRouter initialEntries={['/']}><App /></MemoryRouter>)
+
+    expect(await screen.findByText('Lecturer dashboard fixture')).toBeInTheDocument()
   })
 })

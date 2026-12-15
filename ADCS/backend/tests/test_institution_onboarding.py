@@ -1,8 +1,8 @@
+import re
 import uuid
 
 from app.core.security import get_current_user, hash_password, verify_password
 from app.models.institution import Institution
-from app.models.notification import EmailVerificationToken
 from app.models.role import Role
 from app.models.student import Lecturer, Student
 from app.models.user import User
@@ -88,7 +88,13 @@ def test_only_super_admin_can_create_first_institution_and_manage_it(client, db)
 
 
 def test_registration_persists_student_and_approved_lecturer_to_selected_institution(client, db, monkeypatch):
-    monkeypatch.setattr("app.api.auth.send_email", lambda *args, **kwargs: True)
+    sent = []
+
+    def fake_send(*args, **kwargs):
+        sent.append(args[2] if len(args) > 2 else kwargs.get("body", ""))
+        return True
+
+    monkeypatch.setattr("app.api.auth.send_email", fake_send)
     institution = Institution(
         name=f"Onboarding University {uuid.uuid4().hex[:8]}",
         code=f"ON{uuid.uuid4().hex[:8]}",
@@ -134,10 +140,10 @@ def test_registration_persists_student_and_approved_lecturer_to_selected_institu
     assert lecturer_user.is_active is False
     assert lecturer_user.approval_status == "pending"
     assert not any(role.name == "lecturer" for role in lecturer_user.roles)
-    otp = db.query(EmailVerificationToken).filter_by(user_id=lecturer_user.id).one()
+    lecturer_code = re.search(r"verification code is: (\d{6})", sent[-1]).group(1)
     verification = client.post(
         "/api/v1/auth/verify-otp",
-        json={"email": lecturer_email, "otp": otp.token},
+        json={"email": lecturer_email, "otp": lecturer_code},
     )
     assert verification.status_code == 200
     db.refresh(lecturer_user)

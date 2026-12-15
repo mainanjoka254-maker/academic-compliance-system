@@ -14,6 +14,7 @@ Required:
 - `APP_ENV=production`, `DEBUG=False`, `SEED_DEMO_DATA=False`
 - `SECRET_KEY` — strong unique 32+ chars (blueprint can generate; you may replace)
 - `DB_HOST`, `DB_PORT` (3306), `DB_USER`, `DB_PASSWORD`, `DB_NAME` — external MySQL 8
+- `DB_SSL=true`; if your provider uses a custom CA (e.g. Aiven), download the CA certificate, add it in Render as a **Secret File** named e.g. `ca.pem`, and set `DB_SSL_CA=/etc/secrets/ca.pem`
 - `FRONTEND_BASE_URL=https://<adcs-frontend>.onrender.com`
 - `CORS_ORIGINS=https://<adcs-frontend>.onrender.com`
 
@@ -22,16 +23,16 @@ As needed:
 - SMTP: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_TLS`
 - Google OAuth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI=https://<adcs-backend>.onrender.com/api/v1/auth/google/callback` (add the same redirect URI in Google Console; set JS origin to the frontend URL)
 
-**Start/health (from blueprint):** runs `alembic upgrade head` then `uvicorn ... --port $PORT`; health check `/health`.
+**Start/health (from blueprint):** runs `alembic upgrade head`, `python seed.py`, `python seed_kenya_institutions.py`, then `uvicorn ... --port $PORT`; health check `/health`.
 
 ## 3) Configure `adcs-frontend` env var
 - `VITE_API_BASE_URL=https://<adcs-backend>.onrender.com/api/v1`
 The frontend uses this for cross-origin API calls (`ADCS/frontend/src/services/api.ts` falls back to `/api/v1`). SPA rewrite `/* → /index.html` is in the blueprint.
 
 ## 4) Deploy & verify
-- Deploy backend first (migrations run on start), then frontend (rebuild picks up `VITE_API_BASE_URL`).
+- Deploy backend first (migrations + idempotent seeds run automatically on every start: roles + Super Admin when `SUPER_ADMIN_*` are set, and Kenyan institutions), then frontend (rebuild picks up `VITE_API_BASE_URL`).
 - Check `https://<adcs-backend>.onrender.com/health` → `{"status":"ok",...}` and open the frontend.
-- Optional one-time seed (backend shell/job, from `ADCS/backend`): `python seed_kenya_institutions.py`.
+- Sign in with the Super Admin account from `SUPER_ADMIN_EMAIL`/`SUPER_ADMIN_PASSWORD` to confirm seeding worked, then register a student account end-to-end (OTP email arrives via SMTP).
 
 ## 5) Caveats
 - **Not always-on on free tier:** Render free web services sleep (cold starts). Use a paid always-on instance for 24/7.

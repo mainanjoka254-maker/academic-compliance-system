@@ -73,6 +73,7 @@ class EmailVerificationToken(Base, TimestampMixin):
     token = Column(String(255), nullable=False, unique=True, index=True)
     expires_at = Column(DateTime, nullable=False)
     used = Column(Boolean, default=False, nullable=False)
+    attempts = Column(Integer, default=0, nullable=False, server_default="0")
 
 
 class PasswordResetToken(Base, TimestampMixin):

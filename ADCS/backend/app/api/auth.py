@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
 import secrets
 
 from app.core.database import get_db
@@ -61,6 +63,53 @@ def _verification_email_body(otp: str, full_name: str, institution_name: str, ex
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
+def _hash_otp(otp: str) -> str:
+    return hashlib.sha256(otp.encode("utf-8")).hexdigest()
+
+
+def _utcnow_naive() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _as_naive_utc(value):
+    if value is None:
+        return None
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
+
+def _is_otp_token_value(stored: str) -> bool:
+    value = stored or ""
+    if len(value) == 6 and value.isdigit():
+        return True
+    return len(value) == 64 and all(c in "0123456789abcdef" for c in value.lower())
+
+
+def _otp_matches(stored: str, submitted: str) -> bool:
+    if not stored or not submitted:
+        return False
+    # New codes are stored hashed; legacy codes issued before hashing remain
+    # verifiable until they expire so in-flight registrations are not broken.
+    return hmac.compare_digest(stored, _hash_otp(submitted)) or hmac.compare_digest(stored, submitted)
+
+
+def _active_otp_token(db, user_id: int):
+    tokens = (
+        db.query(EmailVerificationToken)
+        .filter(
+            EmailVerificationToken.user_id == user_id,
+            EmailVerificationToken.used.is_(False),
+        )
+        .order_by(EmailVerificationToken.created_at.desc(), EmailVerificationToken.id.desc())
+        .all()
+    )
+    for tok in tokens:
+        if _is_otp_token_value(tok.token):
+            return tok
+    return None
+
+
 def _get_or_create_role(db, name):
     r = db.query(Role).filter(Role.name == name).first()
     if not r:
@@ -82,68 +131,146 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     if requested_role == "student" and payload.staff_number is not None:
         raise HTTPException(status_code=422, detail="Staff number is only valid for staff registration")
     normalized_email = str(payload.email).strip().lower()
-    if db.query(User).filter(User.email == normalized_email).first():
-        raise HTTPException(status_code=400, detail="Email already registered")
+    existing_user = db.query(User).filter(User.email == normalized_email).first()
+    if existing_user and existing_user.is_verified:
+        raise HTTPException(status_code=400, detail="An account with this email address is already registered. Please sign in or use Forgot password if you need access.")
+    restarting = existing_user is not None
     from app.models.institution import Institution
     inst = db.query(Institution).filter(Institution.id == payload.institution_id, Institution.is_active == True).first()
     if not inst:
         raise HTTPException(status_code=400, detail="Invalid or inactive institution")
     staff_request = requested_role in staff_request_roles
+    if restarting:
+        # Same per-account cooldown as resend-otp, checked before any mutation
+        # so a too-soon retry leaves the pending registration untouched.
+        active = _active_otp_token(db, existing_user.id)
+        if active is not None and active.created_at is not None:
+            elapsed = (_utcnow_naive() - _as_naive_utc(active.created_at)).total_seconds()
+            remaining = int(settings.EMAIL_OTP_RESEND_COOLDOWN_SECONDS - elapsed)
+            if remaining > 0:
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Please wait {remaining} seconds before requesting another verification code.",
+                )
+    if not staff_request and payload.registration_number:
+        # Check before creating/updating the user so a duplicate can never
+        # leave an orphaned, unverified account behind. On restart the
+        # account's own existing profile does not count as a duplicate.
+        from app.models.student import Student
+        duplicate_reg_query = db.query(Student.id).filter(
+            Student.institution_id == payload.institution_id,
+            Student.student_number == payload.registration_number,
+        )
+        if restarting:
+            duplicate_reg_query = duplicate_reg_query.filter(Student.user_id != existing_user.id)
+        if duplicate_reg_query.first():
+            raise HTTPException(status_code=409, detail="Registration number is already registered at this institution")
     if staff_request:
         from app.models.student import Lecturer
-        duplicate_staff_number = db.query(Lecturer.id).filter(
+        duplicate_staff_query = db.query(Lecturer.id).filter(
             Lecturer.institution_id == payload.institution_id,
             Lecturer.staff_number == payload.staff_number,
-        ).first()
-        pending_staff_number = db.query(User.id).filter(
+        )
+        pending_staff_query = db.query(User.id).filter(
             User.institution_id == payload.institution_id,
             User.requested_staff_number == payload.staff_number,
             User.approval_status == "pending",
-        ).first()
-        if duplicate_staff_number or pending_staff_number:
+        )
+        if restarting:
+            duplicate_staff_query = duplicate_staff_query.filter(Lecturer.user_id != existing_user.id)
+            pending_staff_query = pending_staff_query.filter(User.id != existing_user.id)
+        if duplicate_staff_query.first() or pending_staff_query.first():
             raise HTTPException(status_code=409, detail="Staff number is already registered or awaiting approval")
-    user = User(
-        email=normalized_email,
-        hashed_password=hash_password(payload.password),
-        full_name=payload.full_name,
-        phone=payload.phone,
-        institution_id=payload.institution_id,
-        auth_provider="password",
-        requested_role=requested_role if staff_request else None,
-        requested_staff_number=payload.staff_number if staff_request else None,
-        approval_status="pending" if staff_request else "approved",
-        is_active=False,
-        is_verified=False,
-    )
-    db.add(user); db.commit(); db.refresh(user)
-    if not staff_request:
-        role = _get_or_create_role(db, "student")
-        user.roles.append(role); db.commit()
-        from app.models.student import Student
-        # Student must supply their registration number; enforce uniqueness per institution.
-        reg_number = payload.registration_number
-        duplicate_reg = db.query(Student.id).filter(
-            Student.institution_id == payload.institution_id,
-            Student.student_number == reg_number,
-        ).first()
-        if duplicate_reg:
-            raise HTTPException(status_code=409, detail="Registration number is already registered at this institution")
-        sp = Student(user_id=user.id, institution_id=payload.institution_id, student_number=reg_number, status="active")
-        db.add(sp); db.commit()
+    if restarting:
+        user = existing_user
+        user.full_name = payload.full_name
+        user.hashed_password = hash_password(payload.password)
+        user.phone = payload.phone
+        user.institution_id = payload.institution_id
+        user.department_id = None
+        user.auth_provider = "password"
+        user.google_sub = None
+        user.is_verified = False
+        user.is_active = False
+        user.is_superuser = False
+        user.deactivated_at = None
+        user.deactivation_reason = None
+        user.requested_role = requested_role if staff_request else None
+        user.requested_staff_number = payload.staff_number if staff_request else None
+        user.approval_status = "pending" if staff_request else "approved"
+        from app.models.student import Lecturer, Student
+        if not staff_request:
+            role = _get_or_create_role(db, "student")
+            user.roles = [role]
+            lecturer_profile = db.query(Lecturer).filter(Lecturer.user_id == user.id).first()
+            if lecturer_profile:
+                db.delete(lecturer_profile)
+                db.flush()
+            student_profile = db.query(Student).filter(Student.user_id == user.id).first()
+            if student_profile:
+                student_profile.institution_id = payload.institution_id
+                student_profile.student_number = payload.registration_number
+                student_profile.status = "active"
+            else:
+                db.add(Student(user_id=user.id, institution_id=payload.institution_id, student_number=payload.registration_number, status="active"))
+        else:
+            user.roles = [r for r in user.roles if r.name != "student"]
+            student_profile = db.query(Student).filter(Student.user_id == user.id).first()
+            if student_profile:
+                db.delete(student_profile)
+                db.flush()
+            lecturer_profile = db.query(Lecturer).filter(Lecturer.user_id == user.id).first()
+            if lecturer_profile and (
+                lecturer_profile.institution_id != payload.institution_id
+                or lecturer_profile.staff_number != payload.staff_number
+            ):
+                db.delete(lecturer_profile)
+                db.flush()
+        db.query(EmailVerificationToken).filter(
+            EmailVerificationToken.user_id == user.id,
+            EmailVerificationToken.used.is_(False),
+        ).update({"used": True}, synchronize_session=False)
+        db.commit(); db.refresh(user)
+    else:
+        user = User(
+            email=normalized_email,
+            hashed_password=hash_password(payload.password),
+            full_name=payload.full_name,
+            phone=payload.phone,
+            institution_id=payload.institution_id,
+            auth_provider="password",
+            requested_role=requested_role if staff_request else None,
+            requested_staff_number=payload.staff_number if staff_request else None,
+            approval_status="pending" if staff_request else "approved",
+            is_active=False,
+            is_verified=False,
+        )
+        db.add(user); db.commit(); db.refresh(user)
+        if not staff_request:
+            role = _get_or_create_role(db, "student")
+            user.roles.append(role); db.commit()
+            from app.models.student import Student
+            sp = Student(user_id=user.id, institution_id=payload.institution_id, student_number=payload.registration_number, status="active")
+            db.add(sp); db.commit()
     otp = f"{secrets.randbelow(1_000_000):06d}"
-    tok = EmailVerificationToken(user_id=user.id, token=otp, expires_at=datetime.now(timezone.utc) + timedelta(minutes=settings.EMAIL_OTP_EXPIRE_MINUTES))
+    tok = EmailVerificationToken(user_id=user.id, token=_hash_otp(otp), expires_at=datetime.now(timezone.utc) + timedelta(minutes=settings.EMAIL_OTP_EXPIRE_MINUTES))
     db.add(tok); db.commit()
     subject, plain_body, html_body = _verification_email_body(otp, payload.full_name, inst.name, settings.EMAIL_OTP_EXPIRE_MINUTES)
     if not send_email(normalized_email, subject, plain_body, html=html_body):
         log_action(db, "verification_email_delivery_failed", user_id=user.id, institution_id=payload.institution_id, success=False)
-        raise HTTPException(status_code=503, detail="Your account was created, but verification email delivery failed. Configure SMTP and request a new code.")
+        raise HTTPException(status_code=503, detail="Your registration was restarted, but verification email delivery failed. Configure SMTP and request a new code." if restarting else "Your account was created, but verification email delivery failed. Configure SMTP and request a new code.")
     create_notification(db, user.id, "Verify your account", "A verification code was sent to your email address.", type_="account_verification", institution_id=payload.institution_id)
-    log_action(db, "user_registered", user_id=user.id, institution_id=payload.institution_id)
-    message = (
-        f"{requested_role.replace('_', ' ').title()} account request submitted. Verify your email; institutional approval is also required before you can sign in."
-        if staff_request
-        else "Registration successful. Please verify your email with the OTP sent."
-    )
+    log_action(db, "user_registration_restarted" if restarting else "user_registered", user_id=user.id, institution_id=payload.institution_id)
+    if restarting:
+        message = "Registration restarted for this email. Please verify your email with the new code sent to you."
+        if staff_request:
+            message += " Institutional approval is also required before you can sign in."
+    else:
+        message = (
+            f"{requested_role.replace('_', ' ').title()} account request submitted. Verify your email; institutional approval is also required before you can sign in."
+            if staff_request
+            else "Registration successful. Please verify your email with the OTP sent."
+        )
     return {"message": message, "user_id": user.id}
 
 
@@ -181,6 +308,15 @@ def resend_otp(payload: ResendOTPRequest, request: Request, db: Session = Depend
     user = db.query(User).filter(User.email == normalized_email).first()
     if not user or user.is_verified:
         return {"message": "If the account needs verification, a new code has been sent."}
+    active = _active_otp_token(db, user.id)
+    if active is not None and active.created_at is not None:
+        elapsed = (_utcnow_naive() - _as_naive_utc(active.created_at)).total_seconds()
+        remaining = int(settings.EMAIL_OTP_RESEND_COOLDOWN_SECONDS - elapsed)
+        if remaining > 0:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Please wait {remaining} seconds before requesting another verification code.",
+            )
     db.query(EmailVerificationToken).filter(
         EmailVerificationToken.user_id == user.id,
         EmailVerificationToken.used.is_(False),
@@ -188,7 +324,7 @@ def resend_otp(payload: ResendOTPRequest, request: Request, db: Session = Depend
     otp = f"{secrets.randbelow(1_000_000):06d}"
     token = EmailVerificationToken(
         user_id=user.id,
-        token=otp,
+        token=_hash_otp(otp),
         expires_at=datetime.now(timezone.utc)
         + timedelta(minutes=settings.EMAIL_OTP_EXPIRE_MINUTES),
     )
@@ -223,24 +359,55 @@ def verify_otp(payload: OTPVerifyRequest, request: Request, db: Session = Depend
     user = db.query(User).filter(User.email == normalized_email).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    tok = db.query(EmailVerificationToken).filter(
-        EmailVerificationToken.user_id == user.id, EmailVerificationToken.token == payload.otp,
-        EmailVerificationToken.used == False).first()
+    if user.is_verified:
+        return {"message": "Email already verified. You can now log in.", "user_id": user.id}
+    tok = _active_otp_token(db, user.id)
     if not tok:
+        raise HTTPException(status_code=400, detail="Invalid OTP. Please request a new verification code.")
+    if _as_naive_utc(tok.expires_at) < _utcnow_naive():
+        tok.used = True
+        db.commit()
+        raise HTTPException(status_code=400, detail="OTP expired. Please request a new verification code.")
+    if (tok.attempts or 0) >= settings.EMAIL_OTP_MAX_ATTEMPTS:
+        tok.used = True
+        db.commit()
+        raise HTTPException(status_code=400, detail="Too many incorrect attempts. Please request a new verification code.")
+    if not _otp_matches(tok.token, payload.otp):
+        tok.attempts = (tok.attempts or 0) + 1
+        exhausted = tok.attempts >= settings.EMAIL_OTP_MAX_ATTEMPTS
+        if exhausted:
+            tok.used = True
+        db.commit()
+        if exhausted:
+            raise HTTPException(status_code=400, detail="Too many incorrect attempts. Please request a new verification code.")
         raise HTTPException(status_code=400, detail="Invalid OTP")
-    if tok.expires_at.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
-        raise HTTPException(status_code=400, detail="OTP expired")
     tok.used = True
     user.is_verified = True
     user.is_active = user.approval_status == "approved"
     db.commit()
     log_action(db, "email_verified", user_id=user.id, institution_id=user.institution_id)
+    roles = [r.name for r in user.roles]
+    if user.is_active and user.approval_status == "approved":
+        access = create_access_token({"sub": str(user.id), "roles": roles, "institution_id": user.institution_id})
+        refresh = create_refresh_token({"sub": str(user.id)})
+        create_user_session(db, user.id, access, request=request, expires_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+        record_login(db, user.id, normalized_email, user.institution_id, True, "email_verification", request=request)
+        user.last_login_at = datetime.now(timezone.utc)
+        db.commit()
+        return {
+            "message": "Email verified. You are now signed in.",
+            "access_token": access,
+            "refresh_token": refresh,
+            "token_type": "bearer",
+            "user_id": user.id,
+            "role": roles[0] if roles else None,
+        }
     message = (
-        "Email verified. Your lecturer registration is awaiting institutional approval."
-        if user.requested_role == "lecturer" and user.approval_status == "pending"
+        "Email verified. Your account request is awaiting institutional approval."
+        if user.approval_status == "pending"
         else "Email verified. You can now log in."
     )
-    return {"message": message}
+    return {"message": message, "user_id": user.id, "role": roles[0] if roles else user.requested_role}
 
 
 @router.post("/login", response_model=TokenResponse)

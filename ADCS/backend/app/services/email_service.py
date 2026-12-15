@@ -115,12 +115,57 @@ def _retry_failed_deliveries():
         db.close()
 
 
+def _notify_pending_db_approvals(db=None):
+    """Notify users approved directly in the database.
+
+    Approving from the database sets users.approval_notification_pending = 1
+    (see approve_from_db.sql). For each flagged, approved user this creates
+    the in-app notification and an email delivery (retried afterwards by
+    _retry_failed_deliveries), then clears the flag.
+    """
+    own_session = db is None
+    db = db or SessionLocal()
+    try:
+        from app.models.user import User
+        from app.services.notification_service import create_notification
+
+        pending = (
+            db.query(User)
+            .filter(
+                User.approval_notification_pending.is_(True),
+                User.approval_status == "approved",
+            )
+            .all()
+        )
+        for user in pending:
+            role_name = next((r.name for r in user.roles if r.name != "super_admin"), "account")
+            role_label = role_name.replace("_", " ")
+            create_notification(
+                db,
+                user.id,
+                "Account approved",
+                f"Your {role_label} account has been approved. You can now sign in.",
+                type_="account_approval",
+                institution_id=user.institution_id,
+                send_email_flag=True,
+            )
+            user.approval_notification_pending = False
+            db.commit()
+    except Exception as exc:
+        logger.exception("DB approval notification worker error: %s", exc)
+        db.rollback()
+    finally:
+        if own_session:
+            db.close()
+
+
 def _retry_worker_loop():
     """Background loop: retry failed deliveries every RETRY_INTERVAL_SECONDS."""
     while not _retry_worker_stop.is_set():
         _retry_worker_stop.wait(RETRY_INTERVAL_SECONDS)
         if not _retry_worker_stop.is_set():
             _retry_failed_deliveries()
+            _notify_pending_db_approvals()
 
 
 def start_email_retry_worker():

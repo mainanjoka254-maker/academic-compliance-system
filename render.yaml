@@ -8,7 +8,7 @@ services:
     plan: starter
     rootDir: ADCS/backend
     buildCommand: pip install -r requirements.txt
-    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    startCommand: alembic upgrade head && python seed.py && python seed_kenya_institutions.py && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
     healthCheckPath: /health
     envVars:
       - key: APP_ENV
@@ -35,6 +35,10 @@ services:
         sync: false
       - key: DB_NAME
         sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: DB_SSL_CA
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
@@ -44,6 +48,8 @@ services:
       - key: SMTP_PASSWORD
         sync: false
       - key: SMTP_FROM_EMAIL
+        sync: false
+      - key: SMTP_TLS
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
@@ -67,5 +73,7 @@ services:
         source: /*
         destination: /index.html
     envVars:
+      - key: NODE_VERSION
+        value: "20"
       - key: VITE_API_BASE_URL
         sync: false

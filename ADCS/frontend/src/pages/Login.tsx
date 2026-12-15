@@ -36,6 +36,12 @@ export default function Login() {
       const detail = isAxiosError<{ detail?: string }>(requestError)
         ? requestError.response?.data?.detail
         : undefined
+      const status = isAxiosError(requestError) ? requestError.response?.status : undefined
+      if (status === 403 && typeof detail === 'string' && /verif/i.test(detail)) {
+        window.sessionStorage.setItem('adcs_verification_email', email.trim())
+        navigate(`/verify-otp?email=${encodeURIComponent(email.trim())}`)
+        return
+      }
       setError(detail || 'Sign-in failed. Check your credentials and try again.')
     } finally {
       setSubmitting(false)
@@ -137,7 +143,6 @@ export default function Login() {
             <button
               disabled={submitting}
               className="adcs-n-btn mt-4 w-full py-3.5 text-base"
-              onClick={submit}
             >
               {submitting ? (
                 <>

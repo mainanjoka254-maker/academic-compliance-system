@@ -27,10 +27,9 @@ export default function DashboardLayout() {
     { to: '/dashboard/admin', label: 'Admin', roles: ['university_admin'], icon: LayoutDashboard },
     { to: '/dashboard/registrar', label: 'Registrar', roles: ['registrar'], icon: LayoutDashboard },
     { to: '/dashboard/compliance', label: 'Compliance', roles: ['compliance_officer'], icon: LayoutDashboard },
-    { to: '/dashboard/superadmin', label: 'Super Admin', roles: ['super_admin'], icon: LayoutDashboard },
   ].filter((l) => l.roles.some((r) => user?.roles.includes(r)))
 
-  const roleLabel = (user?.roles?.[0] || 'user').replace(/_/g, ' ')
+  const roleLabel = ((user?.roles?.find((r) => r !== 'super_admin') || user?.roles?.[0] || 'user')).replace(/_/g, ' ')
   const initials = user?.full_name
     ? user.full_name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
     : 'AD'

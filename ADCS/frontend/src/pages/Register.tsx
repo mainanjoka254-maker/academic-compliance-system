@@ -54,6 +54,7 @@ export default function Register() {
   }, [])
 
   const selectedRole = ROLE_OPTIONS.find((r) => r.value === requestedRole) || ROLE_OPTIONS[0]
+  const verifyLink = email.trim() ? `/verify-otp?email=${encodeURIComponent(email.trim())}` : '/verify-otp'
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -93,7 +94,7 @@ export default function Register() {
           ? 'Registration saved. Check your email for the verification code.'
           : 'Account request saved. Verify your email; your institution must approve the request before you can sign in.',
       )
-      window.setTimeout(() => navigate('/verify-otp'), 1000)
+      window.setTimeout(() => navigate(verifyLink), 1000)
     } catch (requestError: unknown) {
       const detail = isAxiosError<{ detail?: string }>(requestError)
         ? requestError.response?.data?.detail
@@ -146,10 +147,21 @@ export default function Register() {
           {message && (
             <div role="status" className="mt-4 rounded-xl border border-emerald-200/50 bg-emerald-50 p-3 text-sm text-emerald-700 shadow-sm">
               {message}
-              <Link to="/verify-otp" className="mt-2 block font-medium text-emerald-800 hover:text-emerald-900 underline">Enter your verification code →</Link>
+              <Link to={verifyLink} className="mt-2 block font-medium text-emerald-800 hover:text-emerald-900 underline">Enter your verification code →</Link>
             </div>
           )}
-          {error && <div role="alert" className="mt-4 rounded-xl border border-red-200/50 bg-red-500/10 p-3 text-sm text-red-700 shadow-sm">{error}</div>}
+          {error && (
+            <div role="alert" className="mt-4 rounded-xl border border-red-200/50 bg-red-500/10 p-3 text-sm text-red-700 shadow-sm">
+              {error}
+              {error.includes('already registered') && (
+                <span className="mt-2 block">
+                  <Link to="/login" className="font-medium underline hover:text-red-800">Sign in</Link>
+                  {' · '}
+                  <Link to="/forgot-password" className="font-medium underline hover:text-red-800">Forgot password</Link>
+                </span>
+              )}
+            </div>
+          )}
           {institutionError && <p role="alert" className="mt-3 text-sm text-red-700">{institutionError}</p>}
 
           <form onSubmit={submit} aria-label="Registration form" className="space-y-5">
@@ -227,7 +239,7 @@ export default function Register() {
               )}
             </button>
             {verificationPending && (
-              <Link to="/verify-otp" className="mt-3 block text-center text-sm font-medium text-primary-700 hover:text-primary-800 transition">Continue to email verification</Link>
+              <Link to={verifyLink} className="mt-3 block text-center text-sm font-medium text-primary-700 hover:text-primary-800 transition">Continue to email verification</Link>
             )}
             <div className="my-5 flex items-center gap-3 text-xs text-slate-400"><span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />OR<span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" /></div>
             <GoogleSignInButton
@@ -243,7 +255,7 @@ export default function Register() {
               <Link to="/login" className="font-medium text-primary-700 hover:text-primary-800 transition">Already registered? Sign in</Link>
             </div>
             <div className="mt-2 text-center text-sm">
-              <Link to="/verify-otp" className="text-slate-500 hover:text-primary-600 transition">Already have a verification code? Enter it here</Link>
+              <Link to={verifyLink} className="text-slate-500 hover:text-primary-600 transition">Already have a verification code? Enter it here</Link>
             </div>
           </form>
         </div>
